@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>退休規劃試算</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg:      #0C1018;
+  --bg2:     #131A26;
+  --bg3:     #1A2336;
+  --border:  rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --gold:    #C4973E;
+  --gold2:   rgba(196,151,62,0.18);
+  --gold3:   rgba(196,151,62,0.07);
+  --teal:    #3BB8A8;
+  --teal2:   rgba(59,184,168,0.14);
+  --blue:    #4A9EFF;
+  --blue2:   rgba(74,158,255,0.13);
+  --red:     #D95F5F;
+  --red2:    rgba(217,95,95,0.13);
+  --green:   #3DBF7A;
+  --green2:  rgba(61,191,122,0.13);
+  --cream:   #D8DFE8;
+  --muted:   #4E5F78;
+  --muted2:  #7A8FA8;
+  --mono:    'DM Mono', monospace;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  background: var(--bg);
+  color: var(--cream);
+  font-family: 'Noto Sans TC', sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+/* HEADER */
+.app-header {
+  grid-column: 1 / -1;
+  padding: 26px 36px;
+  border-bottom: 1px solid var(--border2);
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  position: relative;
+}
+.app-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, var(--gold) 0%, transparent 55%);
+}
+.header-title { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: 0.5px; }
+.header-title span { color: var(--gold); }
+.header-sub { font-size: 12px; color: var(--muted2); letter-spacing: 1px; }
+
+/* LEFT PANEL */
+.left-panel {
+  background: var(--bg2);
+  border-right: 1px solid var(--border2);
+  padding: 30px 26px;
+  overflow-y: auto;
+}
+.input-section { margin-bottom: 28px; }
+.input-section:last-child { margin-bottom: 0; }
+.section-label {
+  font-size: 10px; font-weight: 700; color: var(--gold);
+  letter-spacing: 3px; text-transform: uppercase;
+  margin-bottom: 14px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--gold2);
+}
+.field { margin-bottom: 12px; }
+.field:last-child { margin-bottom: 0; }
+.field label { display: block; font-size: 12px; color: var(--muted2); margin-bottom: 5px; font-weight: 500; }
+.field-row {
+  display: flex; align-items: center;
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 7px; overflow: hidden; transition: border-color 0.2s;
+}
+.field-row:focus-within { border-color: var(--gold); }
+.field-row .pre { padding: 0 8px 0 12px; font-size: 13px; color: var(--muted); font-family: var(--mono); flex-shrink: 0; }
+.field-row input[type=number] {
+  flex: 1; background: transparent; border: none; outline: none;
+  padding: 10px 4px; font-size: 16px; font-family: var(--mono); color: #fff;
+  min-width: 0; -moz-appearance: textfield;
+}
+.field-row input[type=number]::-webkit-outer-spin-button,
+.field-row input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+.field-row .suf { padding: 0 12px 0 4px; font-size: 12px; color: var(--muted); flex-shrink: 0; white-space: nowrap; }
+
+/* RIGHT PANEL */
+.right-panel {
+  padding: 30px 34px 60px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* SECTION DIVIDER */
+.out-label {
+  font-size: 10px; font-weight: 700; color: var(--muted);
+  letter-spacing: 3px; text-transform: uppercase;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* DERIVED CELLS */
+.derived-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dc {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 13px 15px;
+}
+.dc .dc-l { font-size: 10px; color: var(--muted2); letter-spacing: 1.5px; margin-bottom: 5px; }
+.dc .dc-v { font-size: 21px; font-weight: 700; font-family: var(--mono); color: var(--gold); }
+.dc .dc-u { font-size: 11px; color: var(--muted); margin-left: 2px; }
+
+/* BREAKDOWN ROW */
+.bk-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+.bk {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 13px 15px;
+}
+.bk .bk-l { font-size: 10px; color: var(--muted2); letter-spacing: 1.5px; margin-bottom: 5px; }
+.bk .bk-v { font-size: 17px; font-weight: 700; font-family: var(--mono); color: var(--cream); }
+
+/* STAT CARDS */
+.stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sc {
+  border-radius: 9px; padding: 16px 18px;
+  border: 1px solid; border-left-width: 3px;
+}
+.sc.teal  { background: var(--teal2);  border-color: rgba(59,184,168,0.18);  border-left-color: var(--teal); }
+.sc.red   { background: var(--red2);   border-color: rgba(217,95,95,0.18);   border-left-color: var(--red); }
+.sc.green { background: var(--green2); border-color: rgba(61,191,122,0.18);  border-left-color: var(--green); }
+.sc.gold  { background: var(--gold3);  border-color: rgba(196,151,62,0.18);  border-left-color: var(--gold); }
+.sc .sc-l { font-size: 10px; color: var(--muted2); letter-spacing: 1.5px; margin-bottom: 7px; }
+.sc .sc-v { font-size: 24px; font-weight: 900; font-family: var(--mono); line-height: 1; margin-bottom: 4px; }
+.sc.teal  .sc-v { color: var(--teal); }
+.sc.red   .sc-v { color: var(--red); }
+.sc.green .sc-v { color: var(--green); }
+.sc.gold  .sc-v { color: var(--gold); }
+.sc .sc-s { font-size: 11px; color: var(--muted2); }
+
+/* CF COMPARE */
+.cf-card {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 9px; padding: 18px 22px;
+}
+.cf-title { font-size: 10px; color: var(--gold); letter-spacing: 3px; margin-bottom: 14px; }
+.cf-bars { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.cf-bar-row { display: flex; align-items: center; gap: 12px; }
+.cf-bar-lbl { font-size: 12px; color: var(--muted2); width: 60px; flex-shrink: 0; }
+.cf-bar-track {
+  flex: 1; height: 28px; background: rgba(255,255,255,0.04);
+  border-radius: 4px; overflow: hidden;
+}
+.cf-bar-fill {
+  height: 100%; border-radius: 4px;
+  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  display: flex; align-items: center; padding-left: 12px; min-width: 80px;
+}
+.cf-bar-fill span { font-size: 12px; font-weight: 700; font-family: var(--mono); color: #fff; white-space: nowrap; }
+.income-bar { background: linear-gradient(90deg, var(--green), #2EA865); }
+.expense-bar { background: linear-gradient(90deg, var(--gold), #A8822E); }
+.cf-verdict {
+  padding: 10px 14px; border-radius: 6px;
+  font-size: 13px; font-weight: 700; transition: all 0.3s;
+}
+.cf-verdict.ok  { background: var(--green2); color: var(--green); }
+.cf-verdict.bad { background: var(--red2);   color: var(--red); }
+
+/* CHART */
+.chart-card {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 9px; padding: 18px 22px;
+}
+.chart-title { font-size: 10px; color: var(--gold); letter-spacing: 3px; margin-bottom: 18px; }
+.chart-wrap { height: 280px; position: relative; }
+
+/* RESPONSIVE */
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .left-panel { border-right: none; border-bottom: 1px solid var(--border2); }
+  .derived-row, .bk-row { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .derived-row, .bk-row, .stats-row { grid-template-columns: 1fr; }
+  .right-panel { padding: 22px 18px 48px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="app-header">
+    <div class="header-title">退休規劃<span>試算</span></div>
+    <div class="header-sub">一起陪你成長的碩哥（@plan_pacer）</div>
+  </header>
+
+  <!-- LEFT: INPUTS -->
+  <aside class="left-panel">
+
+    <div class="input-section">
+      <div class="section-label">年齡設定</div>
+      <div class="field">
+        <label>目前年齡</label>
+        <div class="field-row">
+          <span class="pre">🎂</span>
+          <input type="number" id="i-age" value="27" min="18" max="70" oninput="calc()">
+          <span class="suf">歲</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>預計退休年齡</label>
+        <div class="field-row">
+          <span class="pre">🏖</span>
+          <input type="number" id="i-retire" value="60" min="30" max="80" oninput="calc()">
+          <span class="suf">歲</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>預計平均壽命</label>
+        <div class="field-row">
+          <span class="pre">❤</span>
+          <input type="number" id="i-life" value="80" min="60" max="110" oninput="calc()">
+          <span class="suf">歲</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-section">
+      <div class="section-label">投資設定</div>
+      <div class="field">
+        <label>預期平均年化報酬率</label>
+        <div class="field-row">
+          <span class="pre">%</span>
+          <input type="number" id="i-rate" value="7" min="0" max="30" step="0.5" oninput="calc()">
+          <span class="suf">% / 年</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>月配息率（退休後提領）</label>
+        <div class="field-row">
+          <span class="pre">%</span>
+          <input type="number" id="i-wd" value="0.5" min="0.1" max="3" step="0.1" oninput="calc()">
+          <span class="suf">% / 月</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-section">
+      <div class="section-label">退休後每月開銷</div>
+      <div class="field">
+        <label>日常生活開銷</label>
+        <div class="field-row">
+          <span class="pre">$</span>
+          <input type="number" id="i-daily" value="35000" step="1000" min="0" oninput="calc()">
+          <span class="suf">元 / 月</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>休閒娛樂</label>
+        <div class="field-row">
+          <span class="pre">$</span>
+          <input type="number" id="i-leisure" value="15000" step="1000" min="0" oninput="calc()">
+          <span class="suf">元 / 月</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>醫療保健</label>
+        <div class="field-row">
+          <span class="pre">$</span>
+          <input type="number" id="i-medical" value="10000" step="1000" min="0" oninput="calc()">
+          <span class="suf">元 / 月</span>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- RIGHT: OUTPUTS -->
+  <main class="right-panel">
+
+    <div class="out-label">時間軸</div>
+    <div class="derived-row">
+      <div class="dc">
+        <div class="dc-l">距退休年數</div>
+        <div><span class="dc-v" id="o-ytr">—</span><span class="dc-u">年</span></div>
+      </div>
+      <div class="dc">
+        <div class="dc-l">樂活年數</div>
+        <div><span class="dc-v" id="o-act">—</span><span class="dc-u">年</span></div>
+      </div>
+    </div>
+
+    <div class="out-label">退休後開銷</div>
+    <div class="bk-row">
+      <div class="bk">
+        <div class="bk-l">月開銷合計</div>
+        <div class="bk-v" id="o-mo">—</div>
+      </div>
+      <div class="bk">
+        <div class="bk-l">年開銷合計</div>
+        <div class="bk-v" id="o-yr">—</div>
+      </div>
+      <div class="bk">
+        <div class="bk-l">退休需求總金額</div>
+        <div class="bk-v" id="o-tot">—</div>
+      </div>
+    </div>
+
+    <div class="out-label">每月應存金額</div>
+    <div class="stats-row">
+      <div class="sc teal">
+        <div class="sc-l">每月應存（有投資）</div>
+        <div class="sc-v" id="o-pmt">—</div>
+        <div class="sc-s" id="o-pmt-s">—</div>
+      </div>
+      <div class="sc red">
+        <div class="sc-l">每月應存（死存）</div>
+        <div class="sc-v" id="o-pmt0">—</div>
+        <div class="sc-s" id="o-pmt0-s">—</div>
+      </div>
+    </div>
+
+    <div class="out-label">退休後月配息</div>
+    <div class="stats-row">
+      <div class="sc green">
+        <div class="sc-l">退休後月配息</div>
+        <div class="sc-v" id="o-inc">—</div>
+        <div class="sc-s" id="o-inc-s">—</div>
+      </div>
+    </div>
+
+    <div class="out-label">退休後月配息 vs 月開銷 對照</div>
+    <div class="cf-card">
+      <div class="cf-title">月現金流對照</div>
+      <div class="cf-bars">
+        <div class="cf-bar-row">
+          <div class="cf-bar-lbl">月配息</div>
+          <div class="cf-bar-track">
+            <div class="cf-bar-fill income-bar" id="b-inc" style="width:0%">
+              <span id="b-inc-v">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="cf-bar-row">
+          <div class="cf-bar-lbl">月開銷</div>
+          <div class="cf-bar-track">
+            <div class="cf-bar-fill expense-bar" id="b-exp" style="width:0%">
+              <span id="b-exp-v">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cf-verdict" id="cf-v">—</div>
+    </div>
+
+    <div class="out-label">退休準備金累積曲線（每月定期投資）</div>
+    <div class="chart-card">
+      <div class="chart-title">複利 vs 死存 vs 退休目標</div>
+      <div class="chart-wrap"><canvas id="chart"></canvas></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const N  = n => Math.round(n).toLocaleString() + ' 元';
+const W  = n => (n / 10000).toFixed(1) + ' 萬';
+let chart = null;
+
+function calc() {
+  const age     = parseFloat(document.getElementById('i-age').value)    || 27;
+  const retire  = parseFloat(document.getElementById('i-retire').value)  || 60;
+  const life    = parseFloat(document.getElementById('i-life').value)    || 80;
+  const rate    = parseFloat(document.getElementById('i-rate').value)    ?? 7;
+  const wd      = parseFloat(document.getElementById('i-wd').value)      || 0.5;
+  const daily   = parseFloat(document.getElementById('i-daily').value)   || 0;
+  const leisure = parseFloat(document.getElementById('i-leisure').value) || 0;
+  const medical = parseFloat(document.getElementById('i-medical').value) || 0;
+
+  const ytr    = Math.max(0, retire - age);
+  const active = Math.max(0, life - retire);
+  const rmo    = active * 12;
+  const n      = ytr * 12;
+  const r      = rate / 100 / 12;
+
+  const monthly   = daily + leisure + medical;
+  const annual    = monthly * 12;
+  const totalNeed = annual * active;
+
+  // PMT = FV × r / [(1+r)^n - 1]
+  let pmt = 0;
+  if (n > 0) {
+    pmt = r > 0
+      ? totalNeed * r / (Math.pow(1 + r, n) - 1)
+      : totalNeed / n;
+  }
+  const pmt0  = n > 0 ? totalNeed / n : 0;
+  const income = totalNeed * (wd / 100);
+
+  // ── DOM ──
+  document.getElementById('o-ytr').textContent = ytr;
+  document.getElementById('o-act').textContent = active;
+
+  document.getElementById('o-mo').textContent  = N(monthly);
+  document.getElementById('o-yr').textContent  = W(annual);
+  document.getElementById('o-tot').textContent = W(totalNeed);
+
+  document.getElementById('o-pmt').textContent   = N(pmt);
+  document.getElementById('o-pmt-s').textContent = `年化 ${rate}%・${ytr} 年・${n} 個月`;
+  document.getElementById('o-pmt0').textContent  = N(pmt0);
+  document.getElementById('o-pmt0-s').textContent= `${n} 個月，無複利`;
+
+  document.getElementById('o-inc').textContent  = N(income);
+  document.getElementById('o-inc-s').textContent= `月配息率 ${wd}%`;
+
+  // bars
+  const mx = Math.max(income, monthly) * 1.05 || 1;
+  document.getElementById('b-inc').style.width = Math.min(98, income  / mx * 98) + '%';
+  document.getElementById('b-exp').style.width = Math.min(98, monthly / mx * 98) + '%';
+  document.getElementById('b-inc-v').textContent = N(income);
+  document.getElementById('b-exp-v').textContent = N(monthly);
+
+  const surplus = income - monthly;
+  const vEl = document.getElementById('cf-v');
+  if (surplus >= 0) {
+    vEl.className = 'cf-verdict ok';
+    vEl.textContent = `✓ 月配息超出月開銷 ${N(surplus)}，退休現金流充裕`;
+  } else {
+    vEl.className = 'cf-verdict bad';
+    vEl.textContent = `⚠ 月配息不足月開銷，缺口 ${N(-surplus)}，建議提高月配息率或增加退休準備金`;
+  }
+
+  // ── CHART ──
+  const MAX = Math.min(ytr, 55);
+  const labels = [], dInv = [], dDead = [], dTarget = [];
+  for (let yr = 0; yr <= MAX; yr++) {
+    const mo = yr * 12;
+    labels.push(yr + '年');
+    dInv.push(Math.round(r > 0 ? pmt * (Math.pow(1+r, mo)-1) / r : pmt * mo));
+    dDead.push(Math.round(pmt0 * mo));
+    dTarget.push(Math.round(totalNeed));
+  }
+
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: `複利累積（年化 ${rate}%）`,
+          data: dInv,
+          borderColor: '#3BB8A8',
+          backgroundColor: 'rgba(59,184,168,0.08)',
+          fill: true, tension: 0.4, pointRadius: 0,
+          pointHoverRadius: 5, borderWidth: 2,
+        },
+        {
+          label: '死存累積（零報酬）',
+          data: dDead,
+          borderColor: '#4E5F78',
+          backgroundColor: 'rgba(78,95,120,0.05)',
+          fill: true, tension: 0.4, pointRadius: 0,
+          pointHoverRadius: 4, borderWidth: 1.5,
+          borderDash: [5, 4],
+        },
+        {
+          label: '退休需求目標',
+          data: dTarget,
+          borderColor: '#C4973E',
+          backgroundColor: 'transparent',
+          fill: false, pointRadius: 0, borderWidth: 1.5,
+          borderDash: [10, 5],
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#7A8FA8', font: { size: 11 }, boxWidth: 20, padding: 14 },
+        },
+        tooltip: {
+          backgroundColor: '#1A2336',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#7A8FA8',
+          bodyColor: '#D8DFE8',
+          padding: 10,
+          callbacks: {
+            label: c => {
+              const v = c.raw;
+              const s = v >= 1e8 ? (v/1e8).toFixed(1)+'億'
+                      : v >= 1e4 ? (v/1e4).toFixed(0)+'萬'
+                      : v.toLocaleString();
+              return `  ${c.dataset.label}：${s}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#4E5F78', maxTicksLimit: 10, font: { size: 11 } },
+        },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: {
+            color: '#4E5F78', font: { size: 11 },
+            callback: v => v >= 1e8 ? (v/1e8).toFixed(0)+'億'
+                        : v >= 1e4 ? (v/1e4).toFixed(0)+'萬' : v,
+          },
+        },
+      },
+    },
+  });
+}
+
+calc();
+</script>
+</body>
+</html>
